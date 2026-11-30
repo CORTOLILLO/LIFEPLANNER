@@ -1255,14 +1255,8 @@ function buildSetup(){
     cats.forEach((cat,ci)=>{
       const p=PALETTE[cat.color||0];
       const isOpen=openSec===("setup_"+cat.id);
-      const visibleTasks=(cat.tasks||[]).filter(tk=>{
-        if(tk.freq&&tk.freq.type==="once"){
-          const allChks=_checks||{};
-          const completed=Object.keys(allChks).some(w=>Object.keys(allChks[w]).some(k=>k.includes(cat.id+":"+tk.id)&&allChks[w][k]));
-          return !completed;
-        }
-        return true;
-      });
+      const visibleTasks=(cat.tasks||[]).filter(tk=>!taskArchived(cat,tk));
+      const doneTasks=(cat.tasks||[]).filter(tk=>taskArchived(cat,tk));
       const dayOrder={daily:-1,days:0,weekly:1,monthly:2,annually:3,once:4};
       const sortedTasks=[...visibleTasks].sort((a,b)=>{
         const fa=a.freq||{type:"daily"},fb=b.freq||{type:"daily"};
@@ -1290,11 +1284,30 @@ function buildSetup(){
             h+='<div class="s-task">'
               +'<div style="flex:1"><div class="s-task-name">'+esc(tk.name)+(tk.rollover?' <span style="font-size:10px;opacity:.5">↻</span>':"")+(tk.url?' <span style="font-size:12px;opacity:.5">🔗</span>':"")+(tk.file?' <span style="font-size:12px;opacity:.5">📎</span>':"")+"</div>"
               +'<div class="s-task-freq">'+fLabel(tk.freq)+" · "+priLabel(tk)+"</div></div>"
+              +'<button class="ibtn" data-action="archive-task" data-cat="'+cat.id+'" data-task="'+tk.id+'" aria-label="Mark done"><span style="pointer-events:none">✔️</span></button>'
               +'<button class="ibtn" data-action="edit-task" data-cat="'+cat.id+'" data-task="'+tk.id+'"><span style="pointer-events:none">✏️</span></button>'
               +'<button class="ibtn" data-action="del-task" data-cat="'+cat.id+'" data-task="'+tk.id+'"><span style="pointer-events:none">🗑️</span></button>'
               +"</div>";
           });
           h+="</div>";
+        }
+        if(doneTasks.length){
+          const aOpen=archOpen===cat.id;
+          h+='<div style="padding:0 15px 10px">'
+            +'<button data-action="toggle-archive" data-cat="'+cat.id+'" style="width:100%;background:none;border:none;padding:8px 0;font-family:var(--sans);font-size:11px;letter-spacing:1px;color:var(--walnut);opacity:.7;cursor:pointer;text-align:left">'
+            +(aOpen?"▾":"▸")+' Done ('+doneTasks.length+')</button>';
+          if(aOpen){
+            doneTasks.forEach(tk=>{
+              const why=taskArchived(cat,tk);
+              h+='<div class="s-task" style="opacity:.55">'
+                +'<div style="flex:1"><div class="s-task-name" style="text-decoration:line-through">'+esc(tk.name)+'</div>'
+                +'<div class="s-task-freq">'+why+' · '+fLabel(tk.freq)+'</div></div>'
+                +(why==="Ended"&&!(tk.freq&&tk.freq.type==="once")?'<button class="file-mini" data-action="restore-task" data-cat="'+cat.id+'" data-task="'+tk.id+'">Restore</button>':'')
+                +'<button class="ibtn" data-action="del-task" data-cat="'+cat.id+'" data-task="'+tk.id+'"><span style="pointer-events:none">🗑️</span></button>'
+                +'</div>';
+            });
+          }
+          h+='</div>';
         }
         h+='<div style="padding:0 15px 14px">'
           +'<button class="more-btn" data-action="new-task" data-cat="'+cat.id+'">+ Add Task</button>'
@@ -1864,6 +1877,28 @@ function getActiveRolloverDate(tk,cat){
   return null;
 }
 
+// Finished tasks are tucked away in Settings. Returns "" if still active,
+// otherwise a short reason ("Completed" or "Ended").
+function taskArchived(cat,tk){
+  const today=todayStr();
+  const f=tk.freq||{};
+  if(f.type==="once"){
+    const suffix=":"+cat.id+":"+tk.id;
+    const done=Object.keys(_checks||{}).some(w=>{const c=_checks[w]||{};return Object.keys(c).some(k=>k.endsWith(suffix)&&c[k]===true);});
+    if(done) return "Completed";
+    if(f.year&&f.month!==undefined&&f.date&&!tk.rollover){
+      const ds=f.year+"-"+String(f.month+1).padStart(2,"0")+"-"+String(f.date).padStart(2,"0");
+      if(ds<today) return "Ended";
+    }
+    return "";
+  }
+  if(tk.deletedAfter&&tk.deletedAfter<=tomorrowStr()) return "Ended";
+  if(tk.endDate&&tk.endDate<today) return "Ended";
+  return "";
+}
+function tomorrowStr(){const n=new Date();n.setDate(n.getDate()+1);return n.getFullYear()+"-"+String(n.getMonth()+1).padStart(2,"0")+"-"+String(n.getDate()).padStart(2,"0");}
+let archOpen=null; // which category's Done list is open in Settings
+
 function taskCreatedBeforeOrOnDay(tk,wk,day){
   if(tk.freq&&tk.freq.type==="once") {
     if(tk.endDate){
@@ -2369,6 +2404,32 @@ document.addEventListener("click",function(e){
     logRoutineChange(cat,newActive);
     cat.activeRoutineId=newActive;
     saveCats(cats);renderMain();return;
+  }
+  if(a==="toggle-archive"){
+    archOpen=archOpen===btn.dataset.cat?null:btn.dataset.cat;
+    renderSetupSection(setupOpen);return;
+  }
+  if(a==="archive-task"||a==="restore-task"){
+    const cats=getCats()||[];const cat=cats.find(c=>c.id===btn.dataset.cat);
+    const tk=cat&&(cat.tasks||[]).find(t=>t.id===btn.dataset.task);
+    if(!tk) return;
+    if(a==="archive-task"){
+      if(tk.freq&&tk.freq.type==="once"){
+        // Mark a one-time task done on its date (or today if it has none)
+        const f=tk.freq;const d=(f.year&&f.month!==undefined&&f.date)?new Date(f.year,f.month,f.date):new Date();
+        const sun=new Date(d.getFullYear(),d.getMonth(),d.getDate()-d.getDay());
+        const wk=sun.getFullYear()+"-"+String(sun.getMonth()+1).padStart(2,"0")+"-"+String(sun.getDate()).padStart(2,"0");
+        _checks[wk]=_checks[wk]||{};_checks[wk][DAYS[d.getDay()]+":"+cat.id+":"+tk.id]=true;
+        sbSet("all_checks",_checks);
+      } else {
+        // Repeating task: stop it after today, keeping its history
+        if(!tk.deletedAfter||tk.deletedAfter>tomorrowStr()) tk.deletedAfter=tomorrowStr();
+      }
+    } else {
+      delete tk.deletedAfter;
+      if(tk.endDate&&tk.endDate<todayStr()) delete tk.endDate;
+    }
+    saveCats(cats);renderSetupSection(setupOpen);return;
   }
   if(a==="toggle-routine-panel"){
     openRoutine=openRoutine===btn.dataset.routine?null:btn.dataset.routine;
