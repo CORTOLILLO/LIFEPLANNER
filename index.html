@@ -746,7 +746,7 @@ function catProg(cat,day,wk){
     const checked=isChk(day+":"+cat.id+":"+tk.id);
     const skipped=!!(ch[day+":"+cat.id+":"+tk.id+"__skip"]);
     if(skipped&&!checked) return;
-    const applies=(tk.freq&&tk.freq.type==="once"?onceTaskMatchesDay(tk,wk,day):fApplies(freqAt(tk,_slotStr),di,_slotStr))&&taskCreatedBeforeOrOnDay(tk,wk,day)||rollsHere(tk,cat,_slotStr);
+    const applies=(tk.freq&&tk.freq.type==="once"?onceTaskMatchesDay(tk,wk,day):fApplies(freqAt(tk,_slotStr),di,_slotStr))&&taskCreatedBeforeOrOnDay(tk,wk,day)&&!rollHidesPast(tk,_slotStr)||rollsHere(tk,cat,_slotStr);
     if(tk.rollover&&tk.freq&&tk.freq.type==="once"){
       const activeDate=getActiveRolloverDate(tk,cat);
       if(activeDate){
@@ -923,7 +923,7 @@ function buildDay(){
       const _wkSun2=parseWk(wk).sunday;
       const _dd2=new Date(_wkSun2.getFullYear(),_wkSun2.getMonth(),_wkSun2.getDate()+di);
       const _slotStr2=_dd2.getFullYear()+"-"+String(_dd2.getMonth()+1).padStart(2,"0")+"-"+String(_dd2.getDate()).padStart(2,"0");
-      const applies=(tk.freq&&tk.freq.type==="once"?onceTaskMatchesDay(tk,wk,day):fApplies(freqAt(tk,_slotStr2),di,_slotStr2))&&taskCreatedBeforeOrOnDay(tk,wk,day)||rollsHere(tk,cat,_slotStr2);
+      const applies=(tk.freq&&tk.freq.type==="once"?onceTaskMatchesDay(tk,wk,day):fApplies(freqAt(tk,_slotStr2),di,_slotStr2))&&taskCreatedBeforeOrOnDay(tk,wk,day)&&!rollHidesPast(tk,_slotStr2)||rollsHere(tk,cat,_slotStr2);
       if(tk.rollover&&tk.freq&&tk.freq.type==="once"){
         const activeDate=getActiveRolloverDate(tk,cat);
         const wkParts=wk.split("-");
@@ -942,7 +942,7 @@ function buildDay(){
     if(catAllTasks(cat,dayDateStr).filter(tk=>{
       const chk=chkVal(day+":"+cat.id+":"+tk.id);
       if(ch[day+":"+cat.id+":"+tk.id+"__skip"]&&!chk) return false;
-      return fApplies(freqAt(tk,dayDateStr),di,dayDateStr)||chk||(tk.rollover&&tk.freq&&tk.freq.type==="once")||rollsHere(tk,cat,dayDateStr);
+      return (fApplies(freqAt(tk,dayDateStr),di,dayDateStr)&&!rollHidesPast(tk,dayDateStr))||chk||(tk.rollover&&tk.freq&&tk.freq.type==="once")||rollsHere(tk,cat,dayDateStr);
     }).length===0){
       h+='<div style="font-size:13px;opacity:.4;padding:4px 0 8px;font-style:italic">No tasks for today.</div>';
     }
@@ -1086,7 +1086,7 @@ function buildPriorities(){
       const chk=chkVal(day+":"+cat.id+":"+tk.id);
       const skipped=!!(ch[day+":"+cat.id+":"+tk.id+"__skip"]);
       if(skipped&&!chk) return;
-      const applies=(tk.freq&&tk.freq.type==="once"?onceTaskMatchesDay(tk,wk,day):fApplies(freqAt(tk,dayDateStr),di,dayDateStr))&&taskCreatedBeforeOrOnDay(tk,wk,day)||rollsHere(tk,cat,dayDateStr);
+      const applies=(tk.freq&&tk.freq.type==="once"?onceTaskMatchesDay(tk,wk,day):fApplies(freqAt(tk,dayDateStr),di,dayDateStr))&&taskCreatedBeforeOrOnDay(tk,wk,day)&&!rollHidesPast(tk,dayDateStr)||rollsHere(tk,cat,dayDateStr);
 
       let show=applies;
       if(tk.rollover&&tk.freq&&tk.freq.type==="once"){
@@ -1165,7 +1165,7 @@ function buildSchedule(){
     catAllTasks(cat,dayDateStr).map(tk=>dayEdit(tk,cat,day,wk)).forEach(tk=>{
       const chk=chkVal(day+":"+cat.id+":"+tk.id);
       if(ch[day+":"+cat.id+":"+tk.id+"__skip"]&&!chk) return;
-      const applies=(tk.freq&&tk.freq.type==="once"?onceTaskMatchesDay(tk,wk,day):fApplies(freqAt(tk,dayDateStr),di,dayDateStr))&&taskCreatedBeforeOrOnDay(tk,wk,day)||rollsHere(tk,cat,dayDateStr);
+      const applies=(tk.freq&&tk.freq.type==="once"?onceTaskMatchesDay(tk,wk,day):fApplies(freqAt(tk,dayDateStr),di,dayDateStr))&&taskCreatedBeforeOrOnDay(tk,wk,day)&&!rollHidesPast(tk,dayDateStr)||rollsHere(tk,cat,dayDateStr);
       let show=applies;
       if(tk.rollover&&tk.freq&&tk.freq.type==="once"){
         const activeDate=getActiveRolloverDate(tk,cat);
@@ -1903,6 +1903,11 @@ let archOpen=null; // which category's Done list is open in Settings
 // checkmark, the task also shows on today. Looks back from yesterday: a check
 // (or skip) found before reaching a due date means it was handled.
 function dStrOf(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
+// A repeating roll-over task moves forward when missed, so on past days it
+// only shows where it was actually checked off.
+function rollHidesPast(tk,dateStr){
+  return !!(tk&&tk.rollover&&tk.freq&&tk.freq.type!=="once"&&dateStr&&dateStr<todayStr());
+}
 function rollsHere(tk,cat,dateStr){
   if(!tk||!tk.rollover||!tk.freq||tk.freq.type==="once"||!dateStr) return false;
   const today=todayStr();
@@ -2667,7 +2672,7 @@ function getTasksForDay(wk,day){
       if(skipped&&!chk) return;
       const applies=tk.freq&&tk.freq.type==="once"
         ?onceTaskMatchesDay(tk,wk,day)
-        :(fApplies(freqAt(tk,dateStr),di,dateStr)||rollsHere(tk,cat,dateStr));
+        :((fApplies(freqAt(tk,dateStr),di,dateStr)&&!rollHidesPast(tk,dateStr))||rollsHere(tk,cat,dateStr));
       if(!taskCreatedBeforeOrOnDay(tk,wk,day)) return;
       const pr=PRIORITIES.find(p=>p.id===(tk.priority||4));
       if(tk.rollover&&tk.freq&&tk.freq.type==="once"){
