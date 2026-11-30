@@ -671,7 +671,7 @@ function catOn(cat,di,wk,day){
   if(freq.type==="task-days"){
     return catAllTasks(cat,dStr).some(tk=>{
       if(tk.freq&&tk.freq.type==="once") return wk&&day?onceTaskMatchesDay(tk,wk,day):false;
-      return fApplies(freqAt(tk,dStr),di,dStr);
+      return fApplies(freqAt(tk,dStr),di,dStr)||rollsHere(tk,cat,dStr);
     });
   }
   return fApplies(freq,di,dStr);
@@ -746,8 +746,8 @@ function catProg(cat,day,wk){
     const checked=isChk(day+":"+cat.id+":"+tk.id);
     const skipped=!!(ch[day+":"+cat.id+":"+tk.id+"__skip"]);
     if(skipped&&!checked) return;
-    const applies=(tk.freq&&tk.freq.type==="once"?onceTaskMatchesDay(tk,wk,day):fApplies(freqAt(tk,_slotStr),di,_slotStr))&&taskCreatedBeforeOrOnDay(tk,wk,day);
-    if(tk.rollover){
+    const applies=(tk.freq&&tk.freq.type==="once"?onceTaskMatchesDay(tk,wk,day):fApplies(freqAt(tk,_slotStr),di,_slotStr))&&taskCreatedBeforeOrOnDay(tk,wk,day)||rollsHere(tk,cat,_slotStr);
+    if(tk.rollover&&tk.freq&&tk.freq.type==="once"){
       const activeDate=getActiveRolloverDate(tk,cat);
       if(activeDate){
         const wkParts=wk.split("-");
@@ -923,8 +923,8 @@ function buildDay(){
       const _wkSun2=parseWk(wk).sunday;
       const _dd2=new Date(_wkSun2.getFullYear(),_wkSun2.getMonth(),_wkSun2.getDate()+di);
       const _slotStr2=_dd2.getFullYear()+"-"+String(_dd2.getMonth()+1).padStart(2,"0")+"-"+String(_dd2.getDate()).padStart(2,"0");
-      const applies=(tk.freq&&tk.freq.type==="once"?onceTaskMatchesDay(tk,wk,day):fApplies(freqAt(tk,_slotStr2),di,_slotStr2))&&taskCreatedBeforeOrOnDay(tk,wk,day);
-      if(tk.rollover){
+      const applies=(tk.freq&&tk.freq.type==="once"?onceTaskMatchesDay(tk,wk,day):fApplies(freqAt(tk,_slotStr2),di,_slotStr2))&&taskCreatedBeforeOrOnDay(tk,wk,day)||rollsHere(tk,cat,_slotStr2);
+      if(tk.rollover&&tk.freq&&tk.freq.type==="once"){
         const activeDate=getActiveRolloverDate(tk,cat);
         const wkParts=wk.split("-");
         const wkSun=new Date(parseInt(wkParts[0]),parseInt(wkParts[1])-1,parseInt(wkParts[2]));
@@ -936,13 +936,13 @@ function buildDay(){
         } else if(chk){h+=fixedRow(cat.id,tk.id,tk.name,chk,p.ac,tk.url,tk.freq&&tk.freq.type==="once",tk.file);}
         return;
       }
-      if(applies){h+=fixedRow(cat.id,tk.id,tk.name,chk,p.ac,tk.url,tk.freq&&tk.freq.type==="once",tk.file);return;}
+      if(applies){h+=fixedRow(cat.id,tk.id,tk.name+(rollsHere(tk,cat,_slotStr2)?" ↻":""),chk,p.ac,tk.url,tk.freq&&tk.freq.type==="once",tk.file);return;}
       if(chk) h+=fixedRow(cat.id,tk.id,tk.name,chk,p.ac,tk.url,tk.freq&&tk.freq.type==="once",tk.file);
     });
     if(catAllTasks(cat,dayDateStr).filter(tk=>{
       const chk=chkVal(day+":"+cat.id+":"+tk.id);
       if(ch[day+":"+cat.id+":"+tk.id+"__skip"]&&!chk) return false;
-      return fApplies(freqAt(tk,dayDateStr),di,dayDateStr)||chk||tk.rollover;
+      return fApplies(freqAt(tk,dayDateStr),di,dayDateStr)||chk||(tk.rollover&&tk.freq&&tk.freq.type==="once")||rollsHere(tk,cat,dayDateStr);
     }).length===0){
       h+='<div style="font-size:13px;opacity:.4;padding:4px 0 8px;font-style:italic">No tasks for today.</div>';
     }
@@ -1086,10 +1086,10 @@ function buildPriorities(){
       const chk=chkVal(day+":"+cat.id+":"+tk.id);
       const skipped=!!(ch[day+":"+cat.id+":"+tk.id+"__skip"]);
       if(skipped&&!chk) return;
-      const applies=(tk.freq&&tk.freq.type==="once"?onceTaskMatchesDay(tk,wk,day):fApplies(freqAt(tk,dayDateStr),di,dayDateStr))&&taskCreatedBeforeOrOnDay(tk,wk,day);
+      const applies=(tk.freq&&tk.freq.type==="once"?onceTaskMatchesDay(tk,wk,day):fApplies(freqAt(tk,dayDateStr),di,dayDateStr))&&taskCreatedBeforeOrOnDay(tk,wk,day)||rollsHere(tk,cat,dayDateStr);
 
       let show=applies;
-      if(tk.rollover){
+      if(tk.rollover&&tk.freq&&tk.freq.type==="once"){
         const activeDate=getActiveRolloverDate(tk,cat);
         if(activeDate){
           const wkParts=wk.split("-");
@@ -1165,9 +1165,9 @@ function buildSchedule(){
     catAllTasks(cat,dayDateStr).map(tk=>dayEdit(tk,cat,day,wk)).forEach(tk=>{
       const chk=chkVal(day+":"+cat.id+":"+tk.id);
       if(ch[day+":"+cat.id+":"+tk.id+"__skip"]&&!chk) return;
-      const applies=(tk.freq&&tk.freq.type==="once"?onceTaskMatchesDay(tk,wk,day):fApplies(freqAt(tk,dayDateStr),di,dayDateStr))&&taskCreatedBeforeOrOnDay(tk,wk,day);
+      const applies=(tk.freq&&tk.freq.type==="once"?onceTaskMatchesDay(tk,wk,day):fApplies(freqAt(tk,dayDateStr),di,dayDateStr))&&taskCreatedBeforeOrOnDay(tk,wk,day)||rollsHere(tk,cat,dayDateStr);
       let show=applies;
-      if(tk.rollover){
+      if(tk.rollover&&tk.freq&&tk.freq.type==="once"){
         const activeDate=getActiveRolloverDate(tk,cat);
         if(activeDate){
           const wkParts=wk.split("-");
@@ -1898,6 +1898,29 @@ function taskArchived(cat,tk){
 }
 function tomorrowStr(){const n=new Date();n.setDate(n.getDate()+1);return n.getFullYear()+"-"+String(n.getMonth()+1).padStart(2,"0")+"-"+String(n.getDate()).padStart(2,"0");}
 let archOpen=null; // which category's Done list is open in Settings
+
+// Repeating tasks with "roll over": if the last due date passed without a
+// checkmark, the task also shows on today. Looks back from yesterday: a check
+// (or skip) found before reaching a due date means it was handled.
+function dStrOf(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
+function rollsHere(tk,cat,dateStr){
+  if(!tk||!tk.rollover||!tk.freq||tk.freq.type==="once"||!dateStr) return false;
+  const today=todayStr();
+  if(dateStr!==today) return false;
+  const now=new Date();
+  if(fApplies(freqAt(tk,today),now.getDay(),today)) return false; // due today anyway
+  const key=cat.id+":"+tk.id;
+  for(let i=1;i<=400;i++){
+    const d=new Date(now.getFullYear(),now.getMonth(),now.getDate()-i);
+    const ds=dStrOf(d);
+    if(tk.createdAt&&ds<tk.createdAt) return false;
+    const sun=new Date(d.getFullYear(),d.getMonth(),d.getDate()-d.getDay());
+    const wk=dStrOf(sun),ch=_checks[wk]||{},dn=DAYS[d.getDay()];
+    if(ch[dn+":"+key]===true||ch[wk+":"+dn+":"+key]===true||ch[dn+":"+key+"__skip"]) return false;
+    if(fApplies(freqAt(tk,ds),d.getDay(),ds)) return true; // missed this one
+  }
+  return false;
+}
 
 function taskCreatedBeforeOrOnDay(tk,wk,day){
   if(tk.freq&&tk.freq.type==="once") {
@@ -2644,10 +2667,10 @@ function getTasksForDay(wk,day){
       if(skipped&&!chk) return;
       const applies=tk.freq&&tk.freq.type==="once"
         ?onceTaskMatchesDay(tk,wk,day)
-        :fApplies(freqAt(tk,dateStr),di,dateStr);
+        :(fApplies(freqAt(tk,dateStr),di,dateStr)||rollsHere(tk,cat,dateStr));
       if(!taskCreatedBeforeOrOnDay(tk,wk,day)) return;
       const pr=PRIORITIES.find(p=>p.id===(tk.priority||4));
-      if(tk.rollover){
+      if(tk.rollover&&tk.freq&&tk.freq.type==="once"){
         const activeDate=getActiveRolloverDate(tk,cat);
         if(activeDate){
           if(dateStr===activeDate) rows.push([dateStr,day,cat.name,tk.name,pr?pr.label:"",chk?"Yes":"No"]);
