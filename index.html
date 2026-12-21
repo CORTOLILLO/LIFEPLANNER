@@ -404,7 +404,7 @@ async function sbDel(id){
 }
 
 // ── State ──────────────────────────────────────────────────────────────────────
-let mode="planner",view="day",wkOff=0,activeDay=DAYS[new Date().getDay()],openSec=null;
+let mode="planner",view="priorities",wkOff=0,activeDay=DAYS[new Date().getDay()],openSec=null;
 let dashM=new Date().getMonth(),dashY=new Date().getFullYear();
 let mFreq={},mCatId=null,mTaskId=null,mRoutineId=null;
 let _cats=null,_custom={},_checks={};
@@ -803,7 +803,7 @@ function renderHeader(){
   });
 
   const vt=document.getElementById("view-tabs");vt.innerHTML="";
-  [["day","Day","calendar","#C0708C","#F6DCE6"],["schedule","Schedule","clock","#5F8DB8","#D8E7F4"],["priorities","Priorities","target","#5E9C80","#D5EBDF"]].forEach(([v,l,ic,col,tint])=>{
+  [["priorities","Priorities","target","#5E9C80","#D5EBDF"],["day","Day","calendar","#C0708C","#F6DCE6"],["schedule","Schedule","clock","#5F8DB8","#D8E7F4"]].forEach(([v,l,ic,col,tint])=>{
     const b=document.createElement("button");
     b.className="vtab"+(view===v?" active":"");
     b.innerHTML=svgIcon(ICON_PATHS[ic],17,col,tint)+'<span>'+l+'</span>';
@@ -1002,7 +1002,7 @@ function clipBtn(catId,tk){
   return '<button class="clip-btn" data-action="open-file" data-cat="'+catId+'" data-task="'+tk.id+'" aria-label="Open attachment">📎</button>';
 }
 
-function fixedRow(catId,tkId,name,chk,ac,url,isOnce,file){
+function fixedRow(catId,tkId,name,chk,ac,url,isOnce,file,time){
   const id="row_"+catId+"_"+tkId;
   const bs="padding:10px 4px;border-radius:10px;font-size:9px;font-weight:600;letter-spacing:.5px;cursor:pointer;font-family:var(--sans);line-height:1.5;flex:1;";
   const cancelBtn='<button data-action="task-flip-cancel" data-row="'+id+'" style="'+bs+'border:1.5px solid var(--greige);background:transparent;color:var(--stone);">✕<br>Cancel</button>';
@@ -1033,6 +1033,7 @@ function fixedRow(catId,tkId,name,chk,ac,url,isOnce,file){
     +'<div class="task-front crow" style="margin-bottom:0">'
     +'<button class="cbtn'+(chk?" chk":" hv")+'" style="'+(chk?"background:"+ac+";border-color:"+ac:"border-color:"+ac)+'" data-action="check" data-cat="'+catId+'" data-tk="'+tkId+'">'+(chk?"&#x2713;":"")+"</button>"
     +'<div class="clabel'+(chk?" done":"")+'">'+esc(name)+"</div>"
+    +(time?'<span style="font-size:12px;opacity:.6;flex-shrink:0">'+esc(fmt12(time))+'</span>':"")
     +(file?clipBtn(catId,{id:tkId,file}):"")
     +(url?'<a href="'+esc(url)+'" target="_blank" rel="noopener" style="font-size:16px;text-decoration:none;opacity:.5;flex-shrink:0" onclick="event.stopPropagation()">🔗</a>':"")
     +'</div>'
@@ -1108,37 +1109,25 @@ function buildPriorities(){
 
   let h='<div class="dv-top"><div><div class="dv-title">'+day+'</div>'
     +'<div style="font-size:11px;opacity:.5;letter-spacing:.5px;margin-top:2px">By Priority · Double-tap a task to edit</div></div></div>'
-    +'<div class="pv">';
+    +'<div>';
 
   PRIORITIES.forEach(prio=>{
-    const items=buckets[prio.id]||[];
-    const done=items.filter(i=>i.chk).length;
-    h+='<div class="pv-tier">'
-      +'<div class="pv-tier-hdr">'
-      +'<div class="pv-tier-num" style="background:'+prio.bg+';color:'+prio.color+'">'+prio.id+'</div>'
-      +'<div class="pv-tier-name" style="color:'+prio.color+'">'+prio.emoji+' '+prio.label+'</div>'
-      +(items.length?'<div class="pv-tier-count">'+done+'/'+items.length+'</div>':'')
-      +'</div>';
-
-    if(!items.length){
-      h+='<div class="pv-empty">Nothing here today.</div>';
-    } else {
-      items.forEach(({tk,cat,chk})=>{
-        h+='<div class="pv-task task-card" data-cat="'+cat.id+'" data-task="'+tk.id+'" style="border-left:3px solid '+prio.color+';opacity:'+(chk?'.5':'1')+'">'
-          +'<button class="cbtn'+(chk?" chk":" hv")+'" style="'+(chk?"background:"+prio.color+";border-color:"+prio.color:"border-color:"+prio.color)+'" data-action="check" data-cat="'+cat.id+'" data-tk="'+tk.id+'">'+(chk?"&#x2713;":"")+"</button>"
-          +'<div style="flex:1">'
-          +'<div style="font-size:14px;font-weight:300;color:var(--ink)'+(chk?';text-decoration:line-through;color:var(--stone)':'')+'">'
-          +(tk.url?'<a href="'+esc(tk.url)+'" target="_blank" style="color:inherit;text-decoration:none">'+esc(tk.name)+' 🔗</a>':esc(tk.name))
-          +'</div>'
-          +'<div class="pv-task-meta">'+catIcon(cat.icon,cat.color,12)+' '+cat.name+(tk.startTime?' · '+fmt12(tk.startTime):'')+'</div>'
-          +'</div>'
-          +clipBtn(cat.id,tk)
-          +'</div>';
-      });
-    }
-    h+='</div>';
+    const items=(buckets[prio.id]||[]).slice().sort((x,y)=>cats.indexOf(x.cat)-cats.indexOf(y.cat));
+    const done=items.filter(i=>i.chk).length,key="prio_"+prio.id,isO=openSec===key;
+    h+='<div class="sec-card'+(isO?" open":"")+'" style="--ac:'+prio.color+';--bg:'+prio.bg+';--lt:'+prio.bg+';margin-bottom:10px">'
+      +'<button class="sec-hdr" data-action="toggle-sec" data-sec="'+key+'">'
+      +'<span class="sec-icon" style="font-size:20px;line-height:1">'+prio.emoji+'</span>'
+      +'<div style="flex:1"><div class="sec-name">'+prio.label+'</div></div>'
+      +(items.length?'<span class="sec-badge'+(done===items.length?"":" dim")+'">'+done+'/'+items.length+'</span>':'')
+      +'<span class="chev">&#x203A;</span></button><div class="sec-body">';
+    let last=null;
+    items.forEach(({tk,cat,chk})=>{
+      if(cat.name!==last){last=cat.name;h+='<div class="hab-lbl" style="margin-top:6px">'+esc(cat.name)+'</div>';}
+      h+=fixedRow(cat.id,tk.id,tk.name,chk,prio.color,tk.url,tk.freq&&tk.freq.type==="once",tk.file,tk.startTime);
+    });
+    if(!items.length) h+='<div class="pv-empty">Nothing here today.</div>';
+    h+='</div></div>';
   });
-
   return h+'</div>';
 }
 
