@@ -79,11 +79,19 @@ html,body{height:100%;background:var(--ivory);color:var(--ink);font-family:var(-
 .win-add{display:flex;gap:8px;margin-top:8px}
 .win-add input{flex:1;min-width:0;border:1.5px solid #EFE2C8;border-radius:10px;padding:10px 12px;font-size:15px;font-family:var(--sans);font-weight:300;color:var(--ink);background:var(--white);outline:none}
 .win-add input:focus{border-color:#B08A4E}
-.wt-row{display:flex;align-items:center;gap:10px;padding:12px 16px}
-.wt-row input{width:84px;border:1.5px solid #DCE3EC;border-radius:10px;padding:8px 10px;font-size:15px;font-family:var(--sans);font-weight:300;color:var(--ink);background:var(--white);outline:none;text-align:right}
-.wt-row input:focus{border-color:#7A8FA6}
-.wt-row button{border:none;border-radius:10px;background:#7A8FA6;color:#fff;padding:9px 12px;font-size:11px;letter-spacing:1px;font-weight:500;font-family:var(--sans);cursor:pointer}
-.wt-avg{padding:0 16px 12px;font-size:12px;color:var(--walnut);opacity:.6}
+.stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:6px 14px 14px}
+.stat-card{aspect-ratio:1/1;border-radius:14px;border:1px solid var(--lt);background:var(--bg);padding:12px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;text-align:center;box-sizing:border-box;min-width:0}
+.stat-top{display:flex;align-items:center;gap:6px}
+.stat-lbl{font-size:10px;font-weight:600;letter-spacing:2.5px;color:var(--ac);text-transform:uppercase}
+.stat-sub{font-size:11px;color:var(--walnut);opacity:.65;line-height:1.35}
+.stat-sub.warn{color:#b85c52;opacity:1}
+.wt-in{display:flex;gap:6px;width:100%}
+.wt-in input{flex:1;min-width:0;border:1.5px solid #DCE3EC;border-radius:10px;padding:8px 6px;font-size:18px;font-family:var(--sans);font-weight:300;color:var(--ink);background:var(--white);outline:none;text-align:center}
+.wt-in input:focus{border-color:#7A8FA6}
+.wt-in button{border:none;border-radius:10px;background:#7A8FA6;color:#fff;padding:0 10px;font-size:10px;letter-spacing:1px;font-weight:500;font-family:var(--sans);cursor:pointer}
+.dk-ctl{display:flex;align-items:center;gap:14px}
+.dk-ctl button{width:36px;height:36px;border-radius:50%;border:1.5px solid #E4CFC6;background:var(--white);color:#A86F5C;font-size:20px;line-height:1;cursor:pointer;font-family:var(--sans)}
+.dk-num{font-size:34px;font-weight:300;color:var(--ink);min-width:28px;font-family:var(--sans)}
 .win-add button{border:none;border-radius:10px;background:#B08A4E;color:#fff;padding:0 14px;font-size:11px;letter-spacing:1px;font-weight:500;font-family:var(--sans);cursor:pointer}
 .more-btn{width:100%;margin-top:4px;padding:9px;border-radius:8px;border:1.5px dashed var(--stone);background:transparent;color:var(--walnut);font-size:11px;font-weight:500;letter-spacing:1px;cursor:pointer;font-family:var(--sans);text-transform:uppercase}
 .wv,.dv{padding:14px 14px 80px}
@@ -875,7 +883,6 @@ function buildDay(){
     +'</div>';
 
   h+=winsCard(day,ch);
-  h+=weightCard(day);
 
   const activeCats=cats.filter(cat=>catOn(cat,di,wk,activeDay));
   const incomplete=[],empty=[],complete=[];
@@ -957,7 +964,7 @@ function buildDay(){
     h+='<button class="more-btn" data-action="new-task" data-cat="'+cat.id+'">+ Add Task</button>';
     h+="</div></div>";
   });
-  return h;
+  return h+statsCards(day);
 }
 
 // ── Weight: one number per day, stored in that week's checks as "<Day>:__weight"
@@ -965,14 +972,26 @@ function dayDate(wk,day){const s=parseWk(wk).sunday;return new Date(s.getFullYea
 function wkOfDate(d){const s=new Date(d.getFullYear(),d.getMonth(),d.getDate()-d.getDay());return s.getFullYear()+"-"+String(s.getMonth()+1).padStart(2,"0")+"-"+String(s.getDate()).padStart(2,"0");}
 function getWeight(d){const v=parseFloat(((_checks[wkOfDate(d)]||{})[DAYS[d.getDay()]+":__weight"]));return isNaN(v)?null:v;}
 function weightAvg(d){const vals=[];for(let i=0;i<7;i++){const v=getWeight(new Date(d.getFullYear(),d.getMonth(),d.getDate()-i));if(v!==null)vals.push(v);}return vals.length?{avg:vals.reduce((a,b)=>a+b,0)/vals.length,n:vals.length}:null;}
-function weightCard(day){
-  const d=dayDate(wkKey(),day),v=getWeight(d),a=weightAvg(d);
-  return '<div class="sec-card" style="--ac:#7A8FA6;--bg:#F1F4F8;--lt:#DCE3EC">'
-    +'<div class="wt-row"><span style="font-size:19px;line-height:1">⚖️</span>'
-    +'<span class="sec-name" style="flex:1;--ac:#7A8FA6;margin-left:4px">Weight</span>'
-    +'<input id="wt_input" type="text" inputmode="decimal" maxlength="6" placeholder="lbs" value="'+(v===null?"":v)+'">'
-    +'<button data-action="save-weight">Save</button></div>'
-    +'<div class="wt-avg">'+(a?"7-day avg "+a.avg.toFixed(1)+" lbs · "+a.n+" of 7 days logged":"No weigh-ins in the last 7 days")+'</div></div>';
+function getDrinks(d){const v=parseInt(((_checks[wkOfDate(d)]||{})[DAYS[d.getDay()]+":__drinks"]));return isNaN(v)?0:v;}
+function weekDrinks(wk){let t=0;DAYS.forEach(dn=>{const v=parseInt(((_checks[wk]||{})[dn+":__drinks"]));if(!isNaN(v))t+=v;});return t;}
+function statsCards(day){
+  const wk=wkKey(),d=dayDate(wk,day),v=getWeight(d),a=weightAvg(d);
+  const dk=getDrinks(d),wt=weekDrinks(wk);
+  return '<div class="stat-grid">'
+    +'<div class="stat-card" style="--ac:#7A8FA6;--bg:#F1F4F8;--lt:#DCE3EC">'
+    +'<div class="stat-top"><span style="font-size:17px">⚖️</span><span class="stat-lbl">Weight</span></div>'
+    +'<div class="wt-in"><input id="wt_input" type="text" inputmode="decimal" maxlength="6" placeholder="lbs" value="'+(v===null?"":v)+'"><button data-action="save-weight">Save</button></div>'
+    +'<div class="stat-sub">'+(a?"7-day avg "+a.avg.toFixed(1)+"<br>"+a.n+" of 7 days logged":"No weigh-ins<br>in the last 7 days")+'</div></div>'
+    +'<div class="stat-card" style="--ac:#A86F5C;--bg:#FBF3F0;--lt:#EFDCD5">'
+    +'<div class="stat-top"><span style="font-size:17px">🍷</span><span class="stat-lbl">Drinks</span></div>'
+    +'<div class="dk-ctl"><button data-action="drinks-minus" aria-label="One less">−</button><span class="dk-num">'+dk+'</span><button data-action="drinks-plus" aria-label="One more">+</button></div>'
+    +'<div class="stat-sub'+(dk>3||wt>7?" warn":"")+'">'+wt+' of 7 this week'+(dk>3?"<br>Over 3 today":"<br>3 max a night")+'</div></div>'
+    +'</div>';
+}
+function changeDrinks(n){
+  const c=chks(),key=activeDay+":__drinks",v=Math.max(0,(parseInt(c[key])||0)+n);
+  if(v) c[key]=v; else delete c[key];
+  saveChks(c);renderMain();
 }
 function saveWeight(){
   const inp=document.getElementById("wt_input");const t=(inp&&inp.value||"").trim();
@@ -1140,7 +1159,7 @@ function buildPriorities(){
 
   let h='<div class="dv-top"><div><div class="dv-title">'+day+'</div>'
     +'<div style="font-size:11px;opacity:.5;letter-spacing:.5px;margin-top:2px">By Priority · Double-tap a task to edit</div></div></div>'
-    +weightCard(day)+'<div>';
+    +'<div>';
 
   PRIORITIES.forEach(prio=>{
     const items=(buckets[prio.id]||[]).slice().sort((x,y)=>(cats.indexOf(x.cat)-cats.indexOf(y.cat))||byTime(x.tk,y.tk));
@@ -1159,7 +1178,7 @@ function buildPriorities(){
     if(!items.length) h+='<div class="pv-empty">Nothing here today.</div>';
     h+='</div></div>';
   });
-  return h+'</div>';
+  return h+'</div>'+statsCards(day);
 }
 
 // ── Schedule View ──────────────────────────────────────────────────────────────
@@ -2151,6 +2170,8 @@ document.addEventListener("click",function(e){
   }
   if(a==="add-win"){addWin();return;}
   if(a==="save-weight"){saveWeight();return;}
+  if(a==="drinks-plus"){changeDrinks(1);return;}
+  if(a==="drinks-minus"){changeDrinks(-1);return;}
   if(a==="del-win"){
     const c=chks(),w=getWins(activeDay,c).slice();w.splice(parseInt(btn.dataset.i),1);
     if(w.length) c[activeDay+":__wins"]=w; else delete c[activeDay+":__wins"];
