@@ -854,6 +854,8 @@ function renderMain(){
 }
 
 // ── Day View ───────────────────────────────────────────────────────────────────
+// Sort tasks by start time, earliest first; tasks without a time keep their order after the timed ones
+function byTime(a,b){const x=a.startTime||"",y=b.startTime||"";if(x&&y)return x.localeCompare(y);if(x)return -1;if(y)return 1;return 0;}
 function buildDay(){
   const day=activeDay,di=DAYS.indexOf(day),cats=getCats()||[];
   const wk=wkKey(),ch=chks(),c=cu();
@@ -916,7 +918,7 @@ function buildDay(){
     }
     h+=secHdr(cat,prog.done,prog.total,isO);
     h+='<div class="sec-body">';
-    catAllTasks(cat,dayDateStr).map(tk=>dayEdit(tk,cat,day,wk)).forEach(tk=>{
+    catAllTasks(cat,dayDateStr).map(tk=>dayEdit(tk,cat,day,wk)).sort(byTime).forEach(tk=>{
       const chk=chkVal(day+":"+cat.id+":"+tk.id);
       const skipped=!!(ch[day+":"+cat.id+":"+tk.id+"__skip"]);
       if(skipped&&!chk) return;
@@ -1112,7 +1114,7 @@ function buildPriorities(){
     +'<div>';
 
   PRIORITIES.forEach(prio=>{
-    const items=(buckets[prio.id]||[]).slice().sort((x,y)=>cats.indexOf(x.cat)-cats.indexOf(y.cat));
+    const items=(buckets[prio.id]||[]).slice().sort((x,y)=>(cats.indexOf(x.cat)-cats.indexOf(y.cat))||byTime(x.tk,y.tk));
     const done=items.filter(i=>i.chk).length,key="prio_"+prio.id,isO=openSec===key;
     h+='<div class="sec-card'+(isO?" open":"")+'" style="--ac:'+prio.color+';--bg:'+prio.bg+';--lt:'+prio.bg+';margin-bottom:10px">'
       +'<button class="sec-hdr" data-action="toggle-sec" data-sec="'+key+'">'
