@@ -933,13 +933,13 @@ function buildDay(){
         const thisDayDate=new Date(wkSun.getFullYear(),wkSun.getMonth(),wkSun.getDate()+di);
         const thisDayStr=thisDayDate.getFullYear()+"-"+String(thisDayDate.getMonth()+1).padStart(2,"0")+"-"+String(thisDayDate.getDate()).padStart(2,"0");
         if(activeDate){
-          if(thisDayStr===activeDate){h+=fixedRow(cat.id,tk.id,tk.name+(applies?"":" ↻"),chk,p.ac,tk.url,tk.freq&&tk.freq.type==="once",tk.file);}
-          else if(chk){h+=fixedRow(cat.id,tk.id,tk.name,chk,p.ac,tk.url,tk.freq&&tk.freq.type==="once",tk.file);}
-        } else if(chk){h+=fixedRow(cat.id,tk.id,tk.name,chk,p.ac,tk.url,tk.freq&&tk.freq.type==="once",tk.file);}
+          if(thisDayStr===activeDate){h+=fixedRow(cat.id,tk.id,tk.name+(applies?"":" ↻"),chk,p.ac,tk.url,tk.freq&&tk.freq.type==="once",tk.file,tk.startTime);}
+          else if(chk){h+=fixedRow(cat.id,tk.id,tk.name,chk,p.ac,tk.url,tk.freq&&tk.freq.type==="once",tk.file,tk.startTime);}
+        } else if(chk){h+=fixedRow(cat.id,tk.id,tk.name,chk,p.ac,tk.url,tk.freq&&tk.freq.type==="once",tk.file,tk.startTime);}
         return;
       }
-      if(applies){h+=fixedRow(cat.id,tk.id,tk.name+(rollsHere(tk,cat,_slotStr2)?" ↻":""),chk,p.ac,tk.url,tk.freq&&tk.freq.type==="once",tk.file);return;}
-      if(chk) h+=fixedRow(cat.id,tk.id,tk.name,chk,p.ac,tk.url,tk.freq&&tk.freq.type==="once",tk.file);
+      if(applies){h+=fixedRow(cat.id,tk.id,tk.name+(rollsHere(tk,cat,_slotStr2)?" ↻":""),chk,p.ac,tk.url,tk.freq&&tk.freq.type==="once",tk.file,tk.startTime);return;}
+      if(chk) h+=fixedRow(cat.id,tk.id,tk.name,chk,p.ac,tk.url,tk.freq&&tk.freq.type==="once",tk.file,tk.startTime);
     });
     if(catAllTasks(cat,dayDateStr).filter(tk=>{
       const chk=chkVal(day+":"+cat.id+":"+tk.id);
