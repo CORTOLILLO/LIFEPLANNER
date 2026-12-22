@@ -79,6 +79,11 @@ html,body{height:100%;background:var(--ivory);color:var(--ink);font-family:var(-
 .win-add{display:flex;gap:8px;margin-top:8px}
 .win-add input{flex:1;min-width:0;border:1.5px solid #EFE2C8;border-radius:10px;padding:10px 12px;font-size:15px;font-family:var(--sans);font-weight:300;color:var(--ink);background:var(--white);outline:none}
 .win-add input:focus{border-color:#B08A4E}
+.wt-row{display:flex;align-items:center;gap:10px;padding:12px 16px}
+.wt-row input{width:84px;border:1.5px solid #DCE3EC;border-radius:10px;padding:8px 10px;font-size:15px;font-family:var(--sans);font-weight:300;color:var(--ink);background:var(--white);outline:none;text-align:right}
+.wt-row input:focus{border-color:#7A8FA6}
+.wt-row button{border:none;border-radius:10px;background:#7A8FA6;color:#fff;padding:9px 12px;font-size:11px;letter-spacing:1px;font-weight:500;font-family:var(--sans);cursor:pointer}
+.wt-avg{padding:0 16px 12px;font-size:12px;color:var(--walnut);opacity:.6}
 .win-add button{border:none;border-radius:10px;background:#B08A4E;color:#fff;padding:0 14px;font-size:11px;letter-spacing:1px;font-weight:500;font-family:var(--sans);cursor:pointer}
 .more-btn{width:100%;margin-top:4px;padding:9px;border-radius:8px;border:1.5px dashed var(--stone);background:transparent;color:var(--walnut);font-size:11px;font-weight:500;letter-spacing:1px;cursor:pointer;font-family:var(--sans);text-transform:uppercase}
 .wv,.dv{padding:14px 14px 80px}
@@ -870,6 +875,7 @@ function buildDay(){
     +'</div>';
 
   h+=winsCard(day,ch);
+  h+=weightCard(day);
 
   const activeCats=cats.filter(cat=>catOn(cat,di,wk,activeDay));
   const incomplete=[],empty=[],complete=[];
@@ -952,6 +958,29 @@ function buildDay(){
     h+="</div></div>";
   });
   return h;
+}
+
+// ── Weight: one number per day, stored in that week's checks as "<Day>:__weight"
+function dayDate(wk,day){const s=parseWk(wk).sunday;return new Date(s.getFullYear(),s.getMonth(),s.getDate()+DAYS.indexOf(day));}
+function wkOfDate(d){const s=new Date(d.getFullYear(),d.getMonth(),d.getDate()-d.getDay());return s.getFullYear()+"-"+String(s.getMonth()+1).padStart(2,"0")+"-"+String(s.getDate()).padStart(2,"0");}
+function getWeight(d){const v=parseFloat(((_checks[wkOfDate(d)]||{})[DAYS[d.getDay()]+":__weight"]));return isNaN(v)?null:v;}
+function weightAvg(d){const vals=[];for(let i=0;i<7;i++){const v=getWeight(new Date(d.getFullYear(),d.getMonth(),d.getDate()-i));if(v!==null)vals.push(v);}return vals.length?{avg:vals.reduce((a,b)=>a+b,0)/vals.length,n:vals.length}:null;}
+function weightCard(day){
+  const d=dayDate(wkKey(),day),v=getWeight(d),a=weightAvg(d);
+  return '<div class="sec-card" style="--ac:#7A8FA6;--bg:#F1F4F8;--lt:#DCE3EC">'
+    +'<div class="wt-row"><span style="font-size:19px;line-height:1">⚖️</span>'
+    +'<span class="sec-name" style="flex:1;--ac:#7A8FA6;margin-left:4px">Weight</span>'
+    +'<input id="wt_input" type="text" inputmode="decimal" maxlength="6" placeholder="lbs" value="'+(v===null?"":v)+'">'
+    +'<button data-action="save-weight">Save</button></div>'
+    +'<div class="wt-avg">'+(a?"7-day avg "+a.avg.toFixed(1)+" lbs · "+a.n+" of 7 days logged":"No weigh-ins in the last 7 days")+'</div></div>';
+}
+function saveWeight(){
+  const inp=document.getElementById("wt_input");const t=(inp&&inp.value||"").trim();
+  const c=chks(),key=activeDay+":__weight";
+  if(!t){delete c[key];saveChks(c);renderMain();return;}
+  const v=parseFloat(t);
+  if(isNaN(v)||v<50||v>500){inp.style.borderColor="#b85c52";return;}
+  c[key]=Math.round(v*10)/10;saveChks(c);renderMain();
 }
 
 // ── Wins: things that went well, stored per day in the week's checks
@@ -1111,7 +1140,7 @@ function buildPriorities(){
 
   let h='<div class="dv-top"><div><div class="dv-title">'+day+'</div>'
     +'<div style="font-size:11px;opacity:.5;letter-spacing:.5px;margin-top:2px">By Priority · Double-tap a task to edit</div></div></div>'
-    +'<div>';
+    +weightCard(day)+'<div>';
 
   PRIORITIES.forEach(prio=>{
     const items=(buckets[prio.id]||[]).slice().sort((x,y)=>(cats.indexOf(x.cat)-cats.indexOf(y.cat))||byTime(x.tk,y.tk));
@@ -2121,6 +2150,7 @@ document.addEventListener("click",function(e){
     openSec=null;render();return;
   }
   if(a==="add-win"){addWin();return;}
+  if(a==="save-weight"){saveWeight();return;}
   if(a==="del-win"){
     const c=chks(),w=getWins(activeDay,c).slice();w.splice(parseInt(btn.dataset.i),1);
     if(w.length) c[activeDay+":__wins"]=w; else delete c[activeDay+":__wins"];
@@ -2596,6 +2626,7 @@ document.getElementById("task-file-input").addEventListener("change",async funct
 
 document.addEventListener("keydown",function(e){
   if(e.target.id==="win_input"&&e.key==="Enter"){e.preventDefault();addWin();}
+  if(e.target.id==="wt_input"&&e.key==="Enter"){e.preventDefault();saveWeight();}
 });
 
 // write-in blur saving
